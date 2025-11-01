@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finland Travel & Weather Recommender</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            color: #333;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
+            color: white;
+            padding: 20px 30px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        .container {
+            display: flex;
+            min-height: calc(100vh - 100px);
+        }
+
+        .sidebar {
+            width: 280px;
+            background: white;
+            padding: 25px;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sidebar h2 {
+            font-size: 18px;
+            color: #1565c0;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e3f2fd;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #555;
+            font-size: 14px;
+        }
+
+        .form-group select,
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group select:focus,
+        .form-group input:focus {
+            outline: none;
+            border-color: #1565c0;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(21, 101, 192, 0.3);
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 25px;
+            overflow-y: auto;
+        }
+
+        .hero-section {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 25px;
+        }
+
+        .hero-section h2 {
+            font-size: 24px;
+            color: #1565c0;
+            margin-bottom: 10px;
+        }
+
+        .hero-section .subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+
+        .recommendations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .recommendation-card {
+            background: linear-gradient(135deg, #f5f5f5 0%, #e8f4f8 100%);
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .recommendation-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+            border-color: #1565c0;
+        }
+
+        .recommendation-card.rank-1 {
+            background: linear-gradient(135deg, #fff9c4 0%, #fff59d 100%);
+            border: 2px solid #fbc02d;
+        }
+
+        .recommendation-card.rank-2 {
+            background: linear-gradient(135deg, #e0e0e0 0%, #d6d6d6 100%);
+            border: 2px solid #9e9e9e;
+        }
+
+        .recommendation-card.rank-3 {
+            background: linear-gradient(135deg, #ffccbc 0%, #ffab91 100%);
+            border: 2px solid #ff7043;
+        }
+
+        .rank-badge {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 50px;
+            height: 50px;
+            background: #1565c0;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .rank-badge.rank-1 {
+            background: #fbc02d;
+        }
+
+        .rank-badge.rank-2 {
+            background: #9e9e9e;
+        }
+
+        .rank-badge.rank-3 {
+            background: #ff7043;
+        }
+
+        .card-icon {
+            font-size: 36px;
+            margin-bottom: 10px;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1565c0;
+            margin-bottom: 8px;
+        }
+
+        .card-subtitle {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 15px;
+            font-style: italic;
+        }
+
+        .card-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .card-stat {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .card-stat-label {
+            color: #666;
+        }
+
+        .card-stat-value {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .comfort-score {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .score-circle {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+            color: white;
+        }
+
+        .score-circle.high {
+            background: #4caf50;
+        }
+
+        .score-circle.medium {
+            background: #ff9800;
+        }
+
+        .score-circle.low {
+            background: #9e9e9e;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+            margin-bottom: 25px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .chart-header h3 {
+            font-size: 20px;
+            color: #1565c0;
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        #map {
+            height: 400px;
+            border-radius: 10px;
+        }
+
+        .map-container {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+        }
+
+        .weather-controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            cursor: pointer;
+        }
+
+        .checkbox-group label {
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .best-display {
+            display: flex;
+            flex-direction: row;
+            /* horizontal row */
+            justify-content: center;
+            gap: 20px;
+            /* spacing */
+            flex-wrap: nowrap;
+        }
+
+        .best-region-card {
+            position: relative;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .best-region-card:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Rank label circle */
+        .best-rank-label {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #1565c0;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 18px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .best_display {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .best_display>div {
+            flex: 1 1 48%;
+            /* each card ~50% width */
+        }
+
+        @media (max-width: 768px) {
+            .best_display {
+                flex-direction: column;
+            }
+
+            .best_display>div {
+                flex: 1 1 100%;
+            }
+        }
+
+
+
+
+        .best-region-card {
+            background: linear-gradient(135deg, #fff9c4 0%, #fff59d 100%);
+            padding: 25px;
+            border-radius: 12px;
+            border: 3px solid #fbc02d;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(251, 192, 45, 0.3);
+        }
+
+        .best-time-card {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            padding: 25px;
+            border-radius: 12px;
+            border: 3px solid #1565c0;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(21, 101, 192, 0.3);
+        }
+
+        .best-card-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        .best-card-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1565c0;
+            margin-bottom: 10px;
+        }
+
+        .best-card-subtitle {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 15px;
+            font-style: italic;
+        }
+
+        .best-card-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .best-stat-item {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .best-stat-label {
+            font-size: 12px;
+            color: #666;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .best-stat-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1565c0;
+        }
+
+        .footer {
+            background: white;
+            padding: 12px 30px;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+        }
+
+        @media (max-width: 1200px) {
+            .two-column {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+            }
+
+            .recommendations-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>🇫🇮 Finland Travel & Weather Recommender</h1>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <div>
+                <h2>Travel Filters</h2>
+                <div class="form-group">
+                    <label for="region">Region (Optional)</label>
+                    <select id="region">
+                        <option value="all">All Finland</option>
+                        <option value="lapland">Lapland</option>
+                        <option value="helsinki">Helsinki & Uusimaa</option>
+                        <option value="lakeland">Lakeland (North Karelia)</option>
+                        <option value="coast">West Coast</option>
+                        <option value="archipelago">Archipelago</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="startDate">Start Date</label>
+                    <input type="month" id="startDate" value="2024-04">
+                </div>
+                <div class="form-group">
+                    <label for="endDate">End Date</label>
+                    <input type="month" id="endDate" value="2024-06">
+                </div>
+                <button class="btn-primary" onclick="getInsights()">Get Insights</button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <!-- Hero Recommendations Section -->
+            <!-- <div class="hero-section">
+                <h2>🏆 Top Recommended Regions</h2>
+                <p class="subtitle">Based on your selected date range and preferences</p>
+                <div class="recommendations-grid" id="recommendationsGrid">
+                    <div class="recommendation-card">
+                        <div class="card-icon">🗺️</div>
+                        <div class="card-title">Select Your Dates</div>
+                        <p class="card-subtitle">Choose a date range to see personalized recommendations</p>
+                    </div>
+                </div>
+            </div> -->
+
+            <div class="best_display">
+                <div class="chart-container">
+                    <h3 style="font-size: 20px; color: #1565c0; margin-bottom: 15px;">🏆 Best Region to visit for
+                        Selected Period
+                    </h3>
+                    <div id="bestRegionPanel" style="text-align: center; padding: 20px;">
+                        <p style="color: #666; font-style: italic;">Select dates to see the best region recommendation
+                        </p>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <h3 style="font-size: 20px; color: #1565c0; margin-bottom: 15px;">📅 Best Time to Visit Selected
+                        Region
+                    </h3>
+                    <div id="bestTimePanel" style="text-align: center; padding: 20px;">
+                        <p style="color: #666; font-style: italic;">Select a specific region to see the best travel time
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map and Weather Trends -->
+            <div class="two-column">
+                <div class="map-container">
+                    <h3 style="font-size: 20px; color: #1565c0; margin-bottom: 15px;">🗺️ Interactive Map</h3>
+                    <div id="map"></div>
+                </div>
+                <div class="chart-container" style="padding: 25px;">
+                    <h3 style="font-size: 20px; color: #1565c0; margin-bottom: 15px;">🌦️ Weather Trends</h3>
+                    <div class="weather-controls">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="tempCheck" checked onchange="toggleWeatherLine('temperature')">
+                            <label for="tempCheck">Temperature</label>
+                        </div>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="precipCheck" checked
+                                onchange="toggleWeatherLine('precipitation')">
+                            <label for="precipCheck">Precipitation</label>
+                        </div>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="windCheck" checked onchange="toggleWeatherLine('wind')">
+                            <label for="windCheck">Wind Speed</label>
+                        </div>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="rainCheck" checked onchange="toggleWeatherLine('rain')">
+                            <label for="rainCheck">Rain Probability</label>
+                        </div>
+                    </div>
+                    <canvas id="weatherChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer" id="footer">
+        Ready to explore Finland — Select your travel dates to get personalized insights
+    </div>
+
+    <script>
+        // Comprehensive regional data
+        const regionData = {
+            lapland: {
+                name: 'Lapland',
+                icon: '❄️',
+                coords: [68.0, 27.0],
+                seasons: {
+                    'winter': { temp: -15, visitors: 420, comfort: 92, bestFor: 'Northern lights & winter sports', months: ['December', 'January', 'February'] },
+                    'spring': { temp: -2, visitors: 250, comfort: 78, bestFor: 'Spring skiing & aurora viewing', months: ['March', 'April', 'May'] },
+                    'summer': { temp: 15, visitors: 380, comfort: 88, bestFor: 'Midnight sun & hiking', months: ['June', 'July', 'August'] },
+                    'autumn': { temp: 2, visitors: 180, comfort: 70, bestFor: 'Fall colors & quieter trails', months: ['September', 'October', 'November'] }
+                },
+                weather: {
+                    months: ['April', 'May', 'June'],
+                    temperature: [-2, 5, 15],
+                    precipitation: [35, 40, 55],
+                    wind: [12, 10, 9],
+                    rain: [40, 50, 60]
+                }
+            },
+            helsinki: {
+                name: 'Helsinki & Uusimaa',
+                icon: '🏙️',
+                coords: [60.17, 24.94],
+                seasons: {
+                    'winter': { temp: -5, visitors: 280, comfort: 75, bestFor: 'Christmas markets & design', months: ['December', 'January', 'February'] },
+                    'spring': { temp: 8, visitors: 310, comfort: 85, bestFor: 'City culture & cafes', months: ['March', 'April', 'May'] },
+                    'summer': { temp: 20, visitors: 450, comfort: 95, bestFor: 'Festivals & island hopping', months: ['June', 'July', 'August'] },
+                    'autumn': { temp: 10, visitors: 290, comfort: 80, bestFor: 'Museums & urban exploring', months: ['September', 'October', 'November'] }
+                },
+                weather: {
+                    months: ['April', 'May', 'June'],
+                    temperature: [6, 13, 20],
+                    precipitation: [30, 35, 50],
+                    wind: [10, 9, 8],
+                    rain: [50, 55, 65]
+                }
+            },
+            lakeland: {
+                name: 'Lakeland (North Karelia)',
+                icon: '🌲',
+                coords: [62.0, 27.5],
+                seasons: {
+                    'winter': { temp: -12, visitors: 150, comfort: 68, bestFor: 'Cross-country skiing & saunas', months: ['December', 'January', 'February'] },
+                    'spring': { temp: 4, visitors: 180, comfort: 75, bestFor: 'Nature awakening & quiet lakes', months: ['March', 'April', 'May'] },
+                    'summer': { temp: 18, visitors: 320, comfort: 90, bestFor: 'Lake activities & cottages', months: ['June', 'July', 'August'] },
+                    'autumn': { temp: 8, visitors: 200, comfort: 78, bestFor: 'Mushroom picking & fall foliage', months: ['September', 'October', 'November'] }
+                },
+                weather: {
+                    months: ['April', 'May', 'June'],
+                    temperature: [4, 11, 18],
+                    precipitation: [32, 38, 52],
+                    wind: [11, 10, 9],
+                    rain: [45, 52, 62]
+                }
+            },
+            coast: {
+                name: 'West Coast',
+                icon: '⛵',
+                coords: [63.1, 21.6],
+                seasons: {
+                    'winter': { temp: -8, visitors: 120, comfort: 65, bestFor: 'Coastal winter scenery', months: ['December', 'January', 'February'] },
+                    'spring': { temp: 5, visitors: 160, comfort: 72, bestFor: 'Coastal towns & seafood', months: ['March', 'April', 'May'] },
+                    'summer': { temp: 18, visitors: 280, comfort: 88, bestFor: 'Beaches & sailing', months: ['June', 'July', 'August'] },
+                    'autumn': { temp: 9, visitors: 140, comfort: 70, bestFor: 'Storm watching & local culture', months: ['September', 'October', 'November'] }
+                },
+                weather: {
+                    months: ['April', 'May', 'June'],
+                    temperature: [5, 12, 18],
+                    precipitation: [31, 36, 48],
+                    wind: [13, 11, 10],
+                    rain: [48, 54, 64]
+                }
+            },
+            archipelago: {
+                name: 'Archipelago',
+                icon: '🏝️',
+                coords: [60.3, 22.5],
+                seasons: {
+                    'winter': { temp: -3, visitors: 80, comfort: 60, bestFor: 'Winter solitude & ice formations', months: ['December', 'January', 'February'] },
+                    'spring': { temp: 7, visitors: 140, comfort: 78, bestFor: 'Bird watching & island cycling', months: ['March', 'April', 'May'] },
+                    'summer': { temp: 19, visitors: 350, comfort: 93, bestFor: 'Island hopping & sailing', months: ['June', 'July', 'August'] },
+                    'autumn': { temp: 11, visitors: 160, comfort: 75, bestFor: 'Seafood & quiet islands', months: ['September', 'October', 'November'] }
+                },
+                weather: {
+                    months: ['April', 'May', 'June'],
+                    temperature: [6, 13, 19],
+                    precipitation: [28, 33, 45],
+                    wind: [14, 12, 11],
+                    rain: [44, 50, 60]
+                }
+            }
+        };
+
+        let map, weatherChart;
+
+        // Initialize map
+        function initMap() {
+            map = L.map('map').setView([64.5, 26.0], 5);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Add markers
+            Object.entries(regionData).forEach(([key, region]) => {
+                const marker = L.marker(region.coords).addTo(map);
+                marker.bindPopup(`
+                    <strong>${region.icon} ${region.name}</strong><br>
+                    <em>Click "Get Insights" to see recommendations</em>
+                `);
+            });
+        }
+
+        // Initialize weather chart
+        function initWeatherChart() {
+            const ctx = document.getElementById('weatherChart').getContext('2d');
+            weatherChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Temperature (°C)',
+                            data: [],
+                            borderColor: '#ff6b6b',
+                            backgroundColor: 'rgba(255, 107, 107, 0.2)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Precipitation (mm)',
+                            data: [],
+                            borderColor: '#4ecdc4',
+                            backgroundColor: 'rgba(78, 205, 196, 0.2)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Wind Speed (km/h)',
+                            data: [],
+                            borderColor: '#7221eb',
+                            backgroundColor: 'rgba(114, 33, 235, 0.2)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Rain Probability (%)',
+                            data: [],
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.2)',
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: false }
+                    }
+                }
+            });
+        }
+
+        // Get season from month
+        function getSeason(monthValue) {
+            const month = parseInt(monthValue.split('-')[1]);
+            if (month >= 12 || month <= 2) return 'winter';
+            if (month >= 3 && month <= 5) return 'spring';
+            if (month >= 6 && month <= 8) return 'summer';
+            return 'autumn';
+        }
+
+        // Get insights
+        function getInsights() {
+            const regionFilter = document.getElementById('region').value;
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+
+            if (!startDate || !endDate) {
+                alert('Please select both start and end dates');
+                return;
+            }
+
+            const season = getSeason(startDate);
+
+            // Prepare data for ranking
+            let rankings = [];
+            Object.entries(regionData).forEach(([key, region]) => {
+                if (regionFilter === 'all' || regionFilter === key) {
+                    const seasonData = region.seasons[season];
+                    rankings.push({
+                        key: key,
+                        name: region.name,
+                        icon: region.icon,
+                        ...seasonData
+                    });
+                }
+            });
+
+            // Sort by comfort score
+            rankings.sort((a, b) => b.comfort - a.comfort);
+
+            // Update recommendation cards
+            // updateRecommendationCards(rankings.slice(0, 3));
+
+            // Update best region panel (top ranked region for selected period)
+            updateBestRegionPanel([rankings[0]]); // pass as an array with only top region
+
+            // Update best time panel (best season for selected region)
+            updateBestTimePanel(regionFilter, season);
+
+            // Update weather chart (use top region or selected region)
+            const chartRegion = regionFilter === 'all' ? rankings[0].key : regionFilter;
+            updateWeatherChart(chartRegion);
+
+            // Update map markers
+            updateMapMarkers(rankings);
+
+            // Update footer
+            document.getElementById('footer').textContent =
+                `Data simulated for ${season} season (${startDate} to ${endDate})`;
+        }
+
+        // Update recommendation cards
+        function updateRecommendationCards(top3) {
+            const grid = document.getElementById('recommendationsGrid');
+            grid.innerHTML = '';
+
+            const medals = ['🥇', '🥈', '🥉'];
+            const ranks = ['rank-1', 'rank-2', 'rank-3'];
+
+            top3.forEach((region, index) => {
+                const scoreClass = region.comfort >= 85 ? 'high' : region.comfort >= 70 ? 'medium' : 'low';
+
+                const card = document.createElement('div');
+                card.className = `recommendation-card ${ranks[index]}`;
+                card.innerHTML = `
+                    <div class="rank-badge ${ranks[index]}">${medals[index]}</div>
+                    <div class="card-icon">${region.icon}</div>
+                    <div class="card-title">${region.name}</div>
+                    <div class="card-subtitle">${region.bestFor}</div>
+                    <div class="card-stats">
+                        <div class="card-stat">
+                            <span class="card-stat-label">Avg Temperature:</span>
+                            <span class="card-stat-value">${region.temp}°C</span>
+                        </div>
+                        <div class="card-stat">
+                            <span class="card-stat-label">Monthly Visitors:</span>
+                            <span class="card-stat-value">${region.visitors}k</span>
+                        </div>
+                    </div>
+                    <div class="comfort-score">
+                        <div class="score-circle ${scoreClass}">${region.comfort}</div>
+                        <span style="font-size: 13px; color: #666;">Comfort Score</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Update best region panel
+        // Update best region panel with top 3 recommendations (hardcoded for now)
+        // Update best region panel (only top region, no numbers)
+        function updateBestRegionPanel(regionData) {
+            const panel = document.getElementById('bestRegionPanel');
+
+            // Use top region only
+            const region = regionData[0]; // first element is top ranked
+
+            if (!region) {
+                panel.innerHTML = `<p style="color: #666; font-style: italic;">Select dates to see the best region recommendation</p>`;
+                return;
+            }
+
+            panel.innerHTML = `
+        <div class="best-region-card">
+            <div class="best-card-icon">${region.icon}</div>
+            <div class="best-card-title">${region.name}</div>
+            <div class="best-card-subtitle">${region.bestFor}</div>
+            <div class="best-card-stats">
+                <div class="best-stat-item">
+                    <span class="best-stat-label">Avg Temperature</span>
+                    <span class="best-stat-value">${region.temp}°C</span>
+                </div>
+                <div class="best-stat-item">
+                    <span class="best-stat-label">Monthly Visitors</span>
+                    <span class="best-stat-value">${region.visitors}k</span>
+                </div>
+                <div class="best-stat-item">
+                    <span class="best-stat-label">Comfort Score</span>
+                    <span class="best-stat-value">${region.comfort}/100</span>
+                </div>
+                <div class="best-stat-item">
+                    <span class="best-stat-label">Season</span>
+                    <span class="best-stat-value">${region.season}</span>
+                </div>
+            </div>
+        </div>
+    `;
+        }
+
+
+
+        // Update best time panel
+        function updateBestTimePanel(regionFilter, currentSeason) {
+            const panel = document.getElementById('bestTimePanel');
+
+            if (regionFilter === 'all') {
+                panel.innerHTML = `
+                    <p style="color: #666; font-style: italic;">Select a specific region to see the best time to visit</p>
+                `;
+                return;
+            }
+
+            const region = regionData[regionFilter];
+
+            // Find best season for this region
+            let bestSeason = '';
+            let bestScore = 0;
+            Object.entries(region.seasons).forEach(([season, data]) => {
+                if (data.comfort > bestScore) {
+                    bestScore = data.comfort;
+                    bestSeason = season;
+                }
+            });
+
+            const bestSeasonData = region.seasons[bestSeason];
+
+            panel.innerHTML = `
+                <div class="best-display">
+                    <div class="best-time-card">
+                        <div class="best-card-icon">📅</div>
+                        <div class="best-card-title">${bestSeason.charAt(0).toUpperCase() + bestSeason.slice(1)}</div>
+                        <div class="best-card-subtitle">${bestSeasonData.months.join(', ')}</div>
+                        <div class="best-card-stats">
+                            <div class="best-stat-item">
+                                <span class="best-stat-label">Avg Temperature</span>
+                                <span class="best-stat-value">${bestSeasonData.temp}°C</span>
+                            </div>
+                            <div class="best-stat-item">
+                                <span class="best-stat-label">Monthly Visitors</span>
+                                <span class="best-stat-value">${bestSeasonData.visitors}k</span>
+                            </div>
+                            <div class="best-stat-item">
+                                <span class="best-stat-label">Comfort Score</span>
+                                <span class="best-stat-value">${bestSeasonData.comfort}/100</span>
+                            </div>
+                            <div class="best-stat-item">
+                                <span class="best-stat-label">Best For</span>
+                                <span class="best-stat-value" style="font-size: 12px;">${bestSeasonData.bestFor}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Update comparison chart
+        function updateComparisonChart(rankings) {
+            const labels = rankings.map(r => r.icon + ' ' + r.name);
+            const scores = rankings.map(r => r.comfort);
+            const colors = scores.map((score, i) => {
+                if (i === 0) return '#4caf50';
+                if (score >= 85) return '#81c784';
+                if (score >= 70) return '#ff9800';
+                return '#9e9e9e';
+            });
+
+            comparisonChart.data.labels = labels;
+            comparisonChart.data.datasets[0].data = scores;
+            comparisonChart.data.datasets[0].backgroundColor = colors;
+            comparisonChart.update();
+        }
+
+        // Update weather chart
+        function updateWeatherChart(regionKey) {
+            const region = regionData[regionKey];
+            weatherChart.data.labels = region.weather.months;
+            weatherChart.data.datasets[0].data = region.weather.temperature;
+            weatherChart.data.datasets[1].data = region.weather.precipitation;
+            weatherChart.data.datasets[2].data = region.weather.wind;
+            weatherChart.data.datasets[3].data = region.weather.rain;
+            weatherChart.update();
+        }
+
+        // Toggle weather lines
+        function toggleWeatherLine(type) {
+            const mapping = { temperature: 0, precipitation: 1, wind: 2, rain: 3 };
+            const meta = weatherChart.getDatasetMeta(mapping[type]);
+            meta.hidden = !meta.hidden;
+            weatherChart.update();
+        }
+
+        // Update map markers
+        function updateMapMarkers(rankings) {
+            map.eachLayer(layer => {
+                if (layer instanceof L.Marker) {
+                    map.removeLayer(layer);
+                }
+            });
+
+            rankings.forEach((region, index) => {
+                const regionKey = region.key;
+                const coords = regionData[regionKey].coords;
+                const color = index === 0 ? '#4caf50' : index === 1 ? '#ff9800' : '#9e9e9e';
+
+                const icon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<div style="background: ${color}; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"></div>`,
+                    iconSize: [24, 24]
+                });
+
+                L.marker(coords, { icon: icon })
+                    .addTo(map)
+                    .bindPopup(`
+                        <strong>${region.icon} ${region.name}</strong><br>
+                        Avg Temp: ${region.temp}°C<br>
+                        Comfort Score: ${region.comfort}/100<br>
+                        <em>${region.bestFor}</em>
+                    `);
+            });
+        }
+
+        // Initialize on load
+        window.onload = function () {
+            initMap();
+            initWeatherChart();
+        };
+    </script>
+</body>
+
+</html>
